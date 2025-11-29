@@ -1,0 +1,18 @@
+[
+  {
+    "id": "1c730432-8d3c-40bd-9f62-76d4f4a0b5cc",
+    "name": "Property Market",
+    "country_code": "MT",
+    "base_url": "https://www.propertymarket.com.mt",
+    "slug": "property-market",
+    "source_type": "scraper"
+  },
+  {
+    "id": "524e5185-fecb-4c68-8b12-8a66a6120649",
+    "name": "Malta Property",
+    "country_code": "MT",
+    "base_url": "https://maltaproperty.com",
+    "slug": "malta-property",
+    "source_type": "scraper"
+  }
+]
