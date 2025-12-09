@@ -1,5 +1,6 @@
 """
 Property Market Malta scraper using Playwright
+# Need De-duplication logic in saving functions
 """
 import sys
 import asyncio
@@ -60,14 +61,26 @@ async def scrape_single_listing(context, listing, location, property_type, idx, 
         
         logger.info(f"Listing URL: {listing_url}")
         
-        # Open new tab
+        # Open new tab with retry logic
         new_page = await context.new_page()
         
         try:
-            await new_page.goto(listing_url, timeout=60000)
-            await new_page.wait_for_load_state('domcontentloaded')
-            # Wait a bit for dynamic content
-            await new_page.wait_for_timeout(2000)
+            # Retry logic for page navigation
+            max_retries = 3
+            for attempt in range(max_retries):
+                try:
+                    await new_page.goto(listing_url, timeout=60000)
+                    await new_page.wait_for_load_state('domcontentloaded')
+                    # Wait a bit for dynamic content
+                    await new_page.wait_for_timeout(2000)
+                    break  # Success, exit retry loop
+                except Exception as e:
+                    if attempt < max_retries - 1:
+                        logger.warning(f"Attempt {attempt + 1} failed for {listing_url}: {e}. Retrying...")
+                        await asyncio.sleep(2 * (attempt + 1))  # Exponential backoff
+                    else:
+                        logger.error(f"All {max_retries} attempts failed for {listing_url}: {e}")
+                        raise
             
             # Extract data
             property_data = {
@@ -76,6 +89,27 @@ async def scrape_single_listing(context, listing, location, property_type, idx, 
                 'listing_url': listing_url,
                 'scraped_at': datetime.now().isoformat()
             }
+
+            # Extract external_id from listing_url
+            try:
+                # Strip the base URL to get the path part
+                # e.g., https://www.propertymarket.com.mt/view/3-bedroom-apartment-for-sale-attard-4122532301899192314 -> 3-bedroom-apartment-for-sale-attard-4122532301899192314
+                if 'propertymarket.com.mt/view/' in listing_url:
+                    property_data['external_id'] = listing_url.split('propertymarket.com.mt/view/')[1].rstrip('/')
+                else:
+                    property_data['external_id'] = listing_url
+                logger.info(f"External ID: {property_data['external_id']}")
+            except Exception as e:
+                logger.warning(f"Could not extract external_id: {e}")
+                property_data['external_id'] = listing_url
+
+            # Extract raw HTML
+            # try:
+            #     property_data['raw_html'] = await new_page.content()
+            #     logger.info("Raw HTML extracted successfully")
+            # except Exception as e:
+            #     logger.warning(f"Could not extract raw HTML: {e}")
+            #     property_data['raw_html'] = None
             
             # Title
             try:
@@ -163,6 +197,44 @@ async def scrape_single_listing(context, listing, location, property_type, idx, 
             except Exception as e:
                 logger.warning(f"Could not extract footer details: {e}")
             
+            # Process size field - extract only numerical value
+            try:
+                if 'size' in property_data and property_data['size']:
+                    size_text = property_data['size']
+                    # Extract numbers from size text (e.g., "115sqm" -> "115")
+                    size_match = re.search(r'(\d+)', size_text)
+                    if size_match:
+                        property_data['size'] = size_match.group(1)
+                        logger.info(f"Size processed: {size_text} -> {property_data['size']}")
+                    else:
+                        logger.warning(f"No numerical value found in size: {size_text}")
+                        property_data['size'] = None
+            except Exception as e:
+                logger.warning(f"Could not process size field: {e}")
+            
+            # Extract bedrooms - first try from title, then from footer details
+            try:
+                bedrooms = None
+                # First try to extract from title
+                if 'title' in property_data and property_data['title']:
+                    title_lower = property_data['title'].lower()
+                    if 'bedroom' in title_lower:
+                        # Look for number before 'bedroom'
+                        bedroom_match = re.search(r'(\d+)\s*bedroom', title_lower)
+                        if bedroom_match:
+                            bedrooms = bedroom_match.group(1)
+                            logger.info(f"Bedrooms from title: {bedrooms}")
+                
+                # If not found in title, check footer details
+                if bedrooms is None and 'bedrooms' in property_data:
+                    bedrooms = property_data['bedrooms']
+                    logger.info(f"Bedrooms from footer: {bedrooms}")
+                
+                property_data['bedrooms'] = bedrooms
+            except Exception as e:
+                logger.warning(f"Could not extract bedrooms: {e}")
+                property_data['bedrooms'] = None
+            
             # Image links
             try:
                 image_elements = new_page.locator('div.fotorama__thumb.fotorama__loaded.fotorama__loaded--img img')
@@ -187,8 +259,12 @@ async def scrape_single_listing(context, listing, location, property_type, idx, 
             return property_data
             
         finally:
-            # Close the listing page
-            await new_page.close()
+            # Close the listing page with error handling
+            try:
+                if not new_page.is_closed():
+                    await new_page.close()
+            except Exception as cleanup_error:
+                logger.warning(f"Error closing page for listing {idx + 1}: {cleanup_error}")
             
     except Exception as e:
         logger.error(f"Error scraping listing {idx + 1}: {e}", exc_info=True)
@@ -263,12 +339,12 @@ def save_to_csv(data, filename='propertymarket_listings.csv'):
     # standard_columns = [
     #     'location', 'property_type', 'title', 'currency', 'price',
     #     'contact_num', 'property_description', 'ref', 'size', 'bathrooms',
-    #     'bedrooms', 'available_from', 'listing_url', 'image_links', 'scraped_at'
+    #     'bedrooms', 'listing_url', 'image_links', 'scraped_at'
     # ]
     standard_columns = [
-        'location', 'property_type', 'title', 'currency', 'price',
-        'contact_num', 'property_description', 'ref', 'size', 'bathrooms',
-        'bedrooms', 'listing_url', 'image_links', 'scraped_at'
+        'listing_url', 'external_id', 'location', 'title', 'property_type', 'bedrooms', 'bathrooms',
+        'size', 'currency', 'price', 'property_description', 'contact_num', 'ref',
+        'image_links', 'scraped_at'
     ]
     
     # If file exists, read existing headers
@@ -357,13 +433,32 @@ async def scrape_location(browser, location_index, total_locations):
         location_index: Index of the location to scrape
         total_locations: Total number of locations
     """
-    # Create a new context and page for this location
-    context = await browser.new_context()
+    # Create a new context with stability settings
+    context = await browser.new_context(
+        viewport={'width': 1920, 'height': 1080},
+        user_agent='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+    )
     page = await context.new_page()
     
+    # Add error event listeners
+    page.on('crash', lambda: logger.error(f"[Location {location_index + 1}] Page crashed"))
+    page.on('pageerror', lambda error: logger.error(f"[Location {location_index + 1}] Page error: {error}"))
+    
     try:
-        logger.info(f"[Location {location_index + 1}/{total_locations}] Opening {PROPERTY_MARKET_URL}")
-        await page.goto(PROPERTY_MARKET_URL)
+        # Navigate to main page with retry logic
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                logger.info(f"[Location {location_index + 1}/{total_locations}] Opening {PROPERTY_MARKET_URL} (attempt {attempt + 1})")
+                await page.goto(PROPERTY_MARKET_URL)
+                break  # Success, exit retry loop
+            except Exception as e:
+                if attempt < max_retries - 1:
+                    logger.warning(f"[Location {location_index + 1}] Attempt {attempt + 1} failed: {e}. Retrying...")
+                    await asyncio.sleep(3 * (attempt + 1))  # Exponential backoff
+                else:
+                    logger.error(f"[Location {location_index + 1}] All {max_retries} attempts failed: {e}")
+                    raise
         
         # Click dropdown
         logger.info(f"[Location {location_index + 1}] Clicking mydropdown...")
@@ -393,8 +488,8 @@ async def scrape_location(browser, location_index, total_locations):
         logger.info(f"[Location {location_index + 1}] Found {option_count} property type options")
         
         # Loop through each property type option
-        # for j in range(1, option_count):
-        for j in range(1, 2):  # Limit to first option for testing
+        for j in range(1, option_count):
+        # for j in range(1, 2):  # Limit to first option for testing
             property_type = options[j].strip()
             logger.info(f"[Location {location_index + 1}] Processing property type {j}/{option_count - 1}: {property_type}")
             
@@ -428,18 +523,30 @@ async def scrape_location(browser, location_index, total_locations):
                     next_link_count = await next_links.count()
                     
                     found_next = False
-                    # for link_idx in range(next_link_count):
-                    for link_idx in range(1):  # Limit to first 2 links for testing
+                    for link_idx in range(next_link_count):
+                    # for link_idx in range(1):  # Limit to first 2 links for testing
                         link = next_links.nth(link_idx)
                         link_text = await link.inner_text()
                         
                         if link_text.strip().isdigit() and int(link_text.strip()) == page_number + 1:
-                            logger.info(f"[Location {location_index + 1}] Clicking next page: {page_number + 1}")
-                            await link.click()
-                            await page.wait_for_load_state('networkidle')
-                            await page.wait_for_timeout(1000)
-                            page_number += 1
-                            found_next = True
+                            # Retry logic for pagination navigation
+                            pagination_max_retries = 2
+                            for pagination_attempt in range(pagination_max_retries):
+                                try:
+                                    logger.info(f"[Location {location_index + 1}] Clicking next page: {page_number + 1} (attempt {pagination_attempt + 1})")
+                                    await link.click()
+                                    await page.wait_for_load_state('networkidle')
+                                    await page.wait_for_timeout(1000)
+                                    page_number += 1
+                                    found_next = True
+                                    break  # Success, exit retry loop
+                                except Exception as e:
+                                    if pagination_attempt < pagination_max_retries - 1:
+                                        logger.warning(f"[Location {location_index + 1}] Pagination attempt {pagination_attempt + 1} failed: {e}. Retrying...")
+                                        await asyncio.sleep(2)
+                                    else:
+                                        logger.error(f"[Location {location_index + 1}] Pagination failed after {pagination_max_retries} attempts: {e}")
+                                        found_next = False
                             break
                     
                     if not found_next:
@@ -453,9 +560,16 @@ async def scrape_location(browser, location_index, total_locations):
         
     except Exception as e:
         logger.error(f"[Location {location_index + 1}] Error during scraping: {e}", exc_info=True)
-        raise
+        # Don't re-raise to prevent stopping other locations
     finally:
-        await context.close()
+        try:
+            # Ensure all pages in context are closed
+            for page in context.pages:
+                if not page.is_closed():
+                    await page.close()
+            await context.close()
+        except Exception as cleanup_error:
+            logger.warning(f"[Location {location_index + 1}] Error during cleanup: {cleanup_error}")
 
 
 async def scrape_propertymarket():
@@ -469,17 +583,39 @@ async def scrape_propertymarket():
        - Select the second option element
        - Click input type="submit" with name 'btnForSale'
     
-    Locations are scraped in parallel batches of 2.
+    Locations are scraped with up to 3 concurrent locations. When one location finishes,
+    it immediately starts the next available location without waiting for others.
     """
     # Clear existing data files at the start of the run
     clear_data_files()
     
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)  # Set to True for production
+        # Launch browser with stability options to prevent error -536870904
+        browser = await p.chromium.launch(
+            headless=True,  # Set to True for production
+            args=[
+                '--no-sandbox',
+                '--disable-setuid-sandbox', 
+                '--disable-dev-shm-usage',
+                '--disable-accelerated-2d-canvas',
+                '--no-first-run',
+                '--no-zygote',
+                '--disable-gpu',
+                '--disable-features=TranslateUI',
+                '--disable-background-timer-throttling',
+                '--disable-backgrounding-occluded-windows',
+                '--disable-renderer-backgrounding'
+            ]
+        )
         
         # Create a temporary page to get the number of locations
-        temp_context = await browser.new_context()
+        temp_context = await browser.new_context(
+            viewport={'width': 1920, 'height': 1080}
+        )
         temp_page = await temp_context.new_page()
+        
+        # Add error handling for temp page
+        temp_page.on('crash', lambda: logger.error("Temp page crashed during location count"))
         
         try:
             logger.info(f"Opening {PROPERTY_MARKET_URL} to get location count")
@@ -497,22 +633,49 @@ async def scrape_propertymarket():
             await temp_context.close()
         
         try:
+            # Process locations with rolling window of 5 concurrent tasks
+            max_concurrent = 5
+            current_location = 0
+            active_tasks = []
             
-            # Process locations in parallel batches of 2
-            # for location_batch_start in range(0, checkbox_count, 2):
-            for location_batch_start in range(0, 2, 2):  # Limit to first 2 locations for testing
-                location_batch_end = min(location_batch_start + 2, checkbox_count)
+            # Start initial batch of up to 5 locations
+            for i in range(min(max_concurrent, checkbox_count)):
+                task = asyncio.create_task(scrape_location(browser, current_location, checkbox_count))
+                active_tasks.append((task, current_location))
+                logger.info(f"Started location {current_location + 1} of {checkbox_count}")
+                current_location += 1
+            
+            # Process remaining locations as others complete
+            while active_tasks:
+                # Wait for at least one task to complete
+                done, pending = await asyncio.wait(
+                    [task for task, _ in active_tasks], 
+                    return_when=asyncio.FIRST_COMPLETED
+                )
                 
-                # Create tasks for current batch of locations
-                location_tasks = []
-                for i in range(location_batch_start, location_batch_end):
-                    task = scrape_location(browser, i, checkbox_count)
-                    location_tasks.append(task)
-                
-                # Execute location batch in parallel
-                await asyncio.gather(*location_tasks)
-                
-                logger.info(f"Completed batch {location_batch_start + 1}-{location_batch_end} of {checkbox_count} locations")
+                # Process completed tasks
+                for completed_task in done:
+                    # Find and remove the completed task
+                    for i, (task, location_idx) in enumerate(active_tasks):
+                        if task == completed_task:
+                            try:
+                                await completed_task  # Get the result (and any exceptions)
+                                logger.info(f"Completed location {location_idx + 1} of {checkbox_count}")
+                            except Exception as e:
+                                logger.error(f"Error in location {location_idx + 1}: {e}")
+                            
+                            # Remove completed task
+                            active_tasks.pop(i)
+                            break
+                    
+                    # Start next location if available
+                    if current_location < checkbox_count:
+                        # Small delay and cleanup before starting next location
+                        await asyncio.sleep(1)
+                        new_task = asyncio.create_task(scrape_location(browser, current_location, checkbox_count))
+                        active_tasks.append((new_task, current_location))
+                        logger.info(f"Started location {current_location + 1} of {checkbox_count}")
+                        current_location += 1
             
             logger.info("Scraping completed!")
             
@@ -523,52 +686,79 @@ async def scrape_propertymarket():
             await browser.close()
 
 
-async def weekly_status_check(listing_url: str) -> int:
+async def weekly_status_check(listing_urls) -> dict:
     """
-    Check if a single listing URL is still active by verifying title exists
+    Check if listing URLs are still active by verifying title exists
+    Can accept single URL (str) or list of URLs for parallel checking
     
     Args:
-        listing_url: URL of the listing to check
+        listing_urls: Single URL string or list of URL strings to check
         
     Returns:
-        int: HTTP status code (200 if active, 404 if inactive)
+        dict: Mapping of URL to status code (200 if active, 404 if inactive)
+              For single URL, returns {url: status_code}
     """
+    # Handle single URL case
+    if isinstance(listing_urls, str):
+        listing_urls = [listing_urls]
+    
+    results = {}
+    
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)  # Use headless for status checks
-        context = await browser.new_context()
-        page = await context.new_page()
+        browser = await p.chromium.launch(headless=True)
         
-        try:
-            # Navigate to the listing URL
-            await page.goto(listing_url, timeout=30000)
-            await page.wait_for_load_state('domcontentloaded')
-            await page.wait_for_timeout(1000)  # Short wait
+        async def check_single_url(url: str) -> tuple:
+            """Check a single URL and return (url, status_code)"""
+            context = await browser.new_context()
+            page = await context.new_page()
             
-            # Check if title exists
-            title_h1 = page.locator('div#myListingDetailsPrice')
-            # title_h1 = page.locator('div.page-title-wrap div.page-title h1')
-            title_count = await title_h1.count()
-            
-            if title_count > 0:
-                # Title exists, listing is active
-                title_text = await title_h1.inner_text()
-                if title_text and title_text.strip():
-                    return 200
-                else:
-                    # Title element exists but is empty
-                    return 404
-            else:
-                # Title element doesn't exist, listing is inactive
-                return 404
+            try:
+                # Navigate to the listing URL with retry logic
+                max_retries = 3
+                for attempt in range(max_retries):
+                    try:
+                        await page.goto(url, timeout=30000)
+                        await page.wait_for_load_state('domcontentloaded')
+                        await page.wait_for_timeout(1000)
+                        break
+                    except Exception as e:
+                        if attempt < max_retries - 1:
+                            logger.warning(f"Status check attempt {attempt + 1} failed for {url}: {e}. Retrying...")
+                            await asyncio.sleep(2 * (attempt + 1))
+                        else:
+                            logger.error(f"Status check failed after {max_retries} attempts for {url}: {e}")
+                            return (url, 404)
                 
-        except Exception as e:
-            # Any error means we can't verify the listing is active
-            logger.warning(f"Error checking listing {listing_url}: {e}")
-            return 404
-            
-        finally:
-            await context.close()
-            await browser.close()
+                # Check if title exists
+                title_h1 = page.locator('div#myListingDetailsPrice')
+                title_count = await title_h1.count()
+                
+                if title_count > 0:
+                    title_text = await title_h1.inner_text()
+                    if title_text and title_text.strip():
+                        return (url, 200)
+                    else:
+                        return (url, 404)
+                else:
+                    return (url, 404)
+                    
+            except Exception as e:
+                logger.error(f"Error checking {url}: {e}")
+                return (url, 404)
+            finally:
+                await context.close()
+        
+        # Process all URLs in parallel
+        tasks = [check_single_url(url) for url in listing_urls]
+        check_results = await asyncio.gather(*tasks)
+        
+        # Convert list of tuples to dict
+        for url, status_code in check_results:
+            results[url] = status_code
+        
+        await browser.close()
+    
+    return results
 
 
 async def monthly_detail_refresh(listing_url: str) -> dict:
@@ -589,15 +779,39 @@ async def monthly_detail_refresh(listing_url: str) -> dict:
         try:
             logger.info(f"Refreshing listing details: {listing_url}")
             
-            await page.goto(listing_url, timeout=60000)
-            await page.wait_for_load_state('domcontentloaded')
-            await page.wait_for_timeout(2000)
+            # Navigate with retry logic
+            max_retries = 3
+            for attempt in range(max_retries):
+                try:
+                    await page.goto(listing_url, timeout=60000)
+                    await page.wait_for_load_state('domcontentloaded')
+                    await page.wait_for_timeout(2000)
+                    break  # Success, exit retry loop
+                except Exception as e:
+                    if attempt < max_retries - 1:
+                        logger.warning(f"Monthly refresh attempt {attempt + 1} failed for {listing_url}: {e}. Retrying...")
+                        await asyncio.sleep(3 * (attempt + 1))
+                    else:
+                        logger.error(f"Monthly refresh failed after {max_retries} attempts for {listing_url}: {e}")
+                        return None
             
             # Initialize property data
             property_data = {
                 'listing_url': listing_url,
                 'scraped_at': datetime.now().isoformat()
             }
+            # Extract external_id from listing_url
+            try:
+                # Strip the base URL to get the path part
+                # e.g., https://www.propertymarket.com.mt/view/3-bedroom-apartment-for-sale-attard-4122532301899192314 -> 3-bedroom-apartment-for-sale-attard-4122532301899192314
+                if 'propertymarket.com.mt/view/' in listing_url:
+                    property_data['external_id'] = listing_url.split('propertymarket.com.mt/view/')[1].rstrip('/')
+                else:
+                    property_data['external_id'] = listing_url
+                logger.info(f"External ID: {property_data['external_id']}")
+            except Exception as e:
+                logger.warning(f"Could not extract external_id: {e}")
+                property_data['external_id'] = listing_url
             
             # Title
             try:
@@ -684,6 +898,44 @@ async def monthly_detail_refresh(listing_url: str) -> dict:
                         property_data[key] = value
             except Exception as e:
                 logger.warning(f"Could not extract footer details: {e}")
+            
+            # Process size field - extract only numerical value
+            try:
+                if 'size' in property_data and property_data['size']:
+                    size_text = property_data['size']
+                    # Extract numbers from size text (e.g., "115sqm" -> "115")
+                    size_match = re.search(r'(\d+)', size_text)
+                    if size_match:
+                        property_data['size'] = size_match.group(1)
+                        logger.info(f"Size processed: {size_text} -> {property_data['size']}")
+                    else:
+                        logger.warning(f"No numerical value found in size: {size_text}")
+                        property_data['size'] = None
+            except Exception as e:
+                logger.warning(f"Could not process size field: {e}")
+            
+            # Extract bedrooms - first try from title, then from footer details  
+            try:
+                bedrooms = None
+                # First try to extract from title
+                if 'title' in property_data and property_data['title']:
+                    title_lower = property_data['title'].lower()
+                    if 'bedroom' in title_lower:
+                        # Look for number before 'bedroom'
+                        bedroom_match = re.search(r'(\d+)\s*bedroom', title_lower)
+                        if bedroom_match:
+                            bedrooms = bedroom_match.group(1)
+                            logger.info(f"Bedrooms from title: {bedrooms}")
+                
+                # If not found in title, check footer details
+                if bedrooms is None and 'bedrooms' in property_data:
+                    bedrooms = property_data['bedrooms']
+                    logger.info(f"Bedrooms from footer: {bedrooms}")
+                
+                property_data['bedrooms'] = bedrooms
+            except Exception as e:
+                logger.warning(f"Could not extract bedrooms: {e}")
+                property_data['bedrooms'] = None
             
             # Image links
             try:

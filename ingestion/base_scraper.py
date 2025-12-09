@@ -49,10 +49,17 @@ def generate_slug(name):
 def extract_base_url(url):
     """
     Extract base URL (scheme + netloc) from full URL
-    e.g., https://www.propertymarket.com.mt/for-sale/ -> https://www.propertymarket.com.mt
+    Normalizes by removing www. prefix for consistent matching
+    e.g., https://www.propertymarket.com.mt/for-sale/ -> https://propertymarket.com.mt
     """
     parsed = urlparse(url)
-    return f"{parsed.scheme}://{parsed.netloc}"
+    netloc = parsed.netloc
+    
+    # Remove www. prefix for consistent matching
+    if netloc.startswith('www.'):
+        netloc = netloc[4:]
+    
+    return f"{parsed.scheme}://{netloc}"
 
 
 def extract_country_code(url):

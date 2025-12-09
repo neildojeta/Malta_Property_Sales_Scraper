@@ -12,13 +12,13 @@ from urllib.parse import urlparse
 
 # Add src and scrapers to path
 sys.path.append(str(Path(__file__).parent.parent))
-sys.path.append(str(Path(__file__).parent.parent / 'scrapers'))
+sys.path.append(str(Path(__file__).parent.parent / 'scrapers' / 'malta_scrapers'))
 
 from src.db_config import get_supabase_client
 from src.config import PROPERTY_MARKET_URL, MALTA_PROPERTY_URL
 from scripts.p_logging import get_logger
-from scrapers.propertymarket_malta import monthly_detail_refresh as property_market_monthly_detail_refresh
-from scrapers.malta_property import monthly_detail_refresh as malta_property_monthly_detail_refresh
+from scrapers.malta_scrapers._5_propertymarket_malta import monthly_detail_refresh as property_market_monthly_detail_refresh
+from scrapers.malta_scrapers._4_malta_property import monthly_detail_refresh as malta_property_monthly_detail_refresh
 
 logger = get_logger('run_monthly_refresh')
 

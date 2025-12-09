@@ -1,0 +1,341 @@
+{
+  "timestamp": "2025-12-03T20:41:05.500598",
+  "authentication_results": {
+    "api_key": {
+      "status": "UNAUTHORIZED",
+      "endpoint": "https://api.evomi.com/account",
+      "response_code": 401,
+      "response": "Unauthorized"
+    },
+    "proxy_auth": {
+      "status": "FAILED",
+      "error": "All authentication tests failed"
+    }
+  },
+  "proxy_summary": {
+    "total_proxies": 10,
+    "working_proxies": [],
+    "failed_proxies": [
+      "residential-proxy.evomi.com:8000",
+      "residential-proxy.evomi.com:8001",
+      "residential-proxy.evomi.com:8002",
+      "residential-proxy.evomi.com:8003",
+      "residential-proxy.evomi.com:8004",
+      "residential-proxy.evomi.com:8005",
+      "residential-proxy.evomi.com:8006",
+      "residential-proxy.evomi.com:8007",
+      "residential-proxy.evomi.com:8008",
+      "residential-proxy.evomi.com:8009"
+    ],
+    "success_rate": 0.0
+  },
+  "detailed_proxy_results": [
+    {
+      "proxy": "residential-proxy.evomi.com:8000",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8000 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8000",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8000 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8000",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8000 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8000",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8000 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8000",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8000 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8001",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8001 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8001",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8001 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8001",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8001 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8001",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8001 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8001",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8001 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8002",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8002 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8002",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8002 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8002",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8002 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8002",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8002 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8002",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8002 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8003",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8003 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8003",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8003 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8003",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8003 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8003",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8003 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8003",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8003 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8004",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8004 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8004",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8004 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8004",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8004 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8004",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8004 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8004",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8004 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8005",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8005 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8005",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8005 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8005",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8005 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8005",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8005 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8005",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8005 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8006",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8006 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8006",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8006 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8006",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8006 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8006",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8006 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8006",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8006 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8007",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8007 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8007",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8007 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8007",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8007 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8007",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8007 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8007",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8007 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8008",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8008 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8008",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8008 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8008",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8008 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8008",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8008 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8008",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8008 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8009",
+      "url": "http://httpbin.org/ip",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8009 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8009",
+      "url": "http://httpbin.org/headers",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8009 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8009",
+      "url": "https://franksalt.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8009 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8009",
+      "url": "https://www.propertymarket.com.mt",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8009 ssl:default [getaddrinfo failed]"
+    },
+    {
+      "proxy": "residential-proxy.evomi.com:8009",
+      "url": "https://maltaproperty.com",
+      "status": "ERROR",
+      "error": "Cannot connect to host residential-proxy.evomi.com:8009 ssl:default [getaddrinfo failed]"
+    }
+  ],
+  "recommendations": {
+    "authentication_valid": false,
+    "all_proxies_working": false,
+    "partial_proxy_failure": false,
+    "complete_proxy_failure": true,
+    "production_ready": false
+  }
+}

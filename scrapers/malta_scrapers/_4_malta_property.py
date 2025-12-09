@@ -35,9 +35,9 @@ def save_to_csv(data, filename='maltaproperty_listings.csv'):
     
     # Define a standard column order
     standard_columns = [
-        'location', 'property_type', 'title', 'currency', 'price',
-        'contact_num', 'property_description', 'ref', 'size', 'bathrooms',
-        'bedrooms', 'listing_url', 'image_links', 'scraped_at'
+        'listing_url', 'external_id', 'location', 'title', 'property_type', 'bedrooms', 'bathrooms',
+        'size', 'currency', 'price', 'property_description', 'contact_num', 'ref',
+        'image_links', 'scraped_at'
     ]
     
     # Collect all unique keys from current data
@@ -139,6 +139,27 @@ async def scrape_single_listing(context, listing_url, idx, listing_count):
                 'scraped_at': datetime.now().isoformat()
             }
             
+            # Extract raw HTML
+            # try:
+            #     property_data['raw_html'] = await new_page.content()
+            #     logger.info("Raw HTML extracted successfully")
+            # except Exception as e:
+            #     logger.warning(f"Could not extract raw HTML: {e}")
+            #     property_data['raw_html'] = None
+            
+            # Extract external_id from listing_url
+            try:
+                # Strip the base URL to get the path part
+                # e.g., https://maltaproperty.com/property/sm-67769/apartment-with-sea-views/ -> property/sm-67769/apartment-with-sea-views
+                if 'maltaproperty.com/' in listing_url:
+                    property_data['external_id'] = listing_url.split('maltaproperty.com/')[1].rstrip('/')
+                else:
+                    property_data['external_id'] = listing_url
+                logger.info(f"External ID: {property_data['external_id']}")
+            except Exception as e:
+                logger.warning(f"Could not extract external_id: {e}")
+                property_data['external_id'] = listing_url
+            
             # Extract title
             try:
                 title_h1 = new_page.locator('div.page-title-wrap div.page-title h1')
@@ -168,7 +189,7 @@ async def scrape_single_listing(context, listing_url, idx, listing_count):
                         yellow_span = span_element.locator('span.yellow-text')
                         if await yellow_span.count() > 0:
                             yellow_text = (await yellow_span.inner_text()).strip()
-                            logger.info(f"Found detail: {yellow_text}")
+                            # logger.info(f"Found detail: {yellow_text}")
                             
                             # Check what type of data this is based on yellow-text content
                             if "Bedrooms" in span_text:
@@ -192,10 +213,15 @@ async def scrape_single_listing(context, listing_url, idx, listing_count):
                     if await ref_span.count() > 0:
                         property_data['ref'] = (await ref_span.inner_text()).strip()
                     
-                    # Price (span.price but not d-block large_price)
-                    price_span = price_wrap.locator('span.price:not(.d-block.large_price)')
-                    if await price_span.count() > 0:
-                        price_text = (await price_span.inner_text()).strip()
+                    # Price (first span.price but not d-block large_price)
+                    price_spans = price_wrap.locator('span.price:not(.d-block.large_price)')
+                    if await price_spans.count() > 0:
+                        price_text = (await price_spans.first.inner_text()).strip()
+                        
+                        # Handle price ranges like "€255,000 - €280,000" by taking the first price
+                        if ' - ' in price_text:
+                            price_text = price_text.split(' - ')[0].strip()
+                        
                         # Extract currency and price (e.g., "€1,900,000")
                         match = re.match(r'([€$£])([\d,]+)', price_text)
                         if match:
@@ -227,13 +253,23 @@ async def scrape_single_listing(context, listing_url, idx, listing_count):
                 logger.warning(f"Could not extract property type: {e}")
                 property_data['property_type'] = None
             
-            # Extract property description (p inside third div.block-content-wrap)
+            # Extract property description (all p tags inside third div.block-content-wrap)
             try:
                 block_wraps = new_page.locator('div.block-content-wrap')
                 if await block_wraps.count() >= 3:
-                    desc_p = block_wraps.nth(2).locator('p')
-                    if await desc_p.count() > 0:
-                        property_data['property_description'] = (await desc_p.inner_text()).strip()
+                    desc_p_elements = block_wraps.nth(2).locator('p')
+                    p_count = await desc_p_elements.count()
+                    if p_count > 0:
+                        descriptions = []
+                        for i in range(p_count):
+                            p_text = await desc_p_elements.nth(i).inner_text()
+                            if p_text and p_text.strip():
+                                descriptions.append(p_text.strip())
+                        property_data['property_description'] = '\n'.join(descriptions) if descriptions else None
+                    else:
+                        property_data['property_description'] = None
+                else:
+                    property_data['property_description'] = None
             except Exception as e:
                 logger.warning(f"Could not extract description: {e}")
                 property_data['property_description'] = None
@@ -363,9 +399,111 @@ async def scrape_listing_details(page, context):
     return properties_data
 
 
+async def scrape_three_pages(context, page_numbers):
+    """
+    Scrape 3 pages simultaneously using separate browser pages
+    
+    Args:
+        context: Browser context
+        page_numbers: List of 3 page numbers to scrape
+        
+    Returns:
+        Combined list of property data from all pages
+    """
+    tasks = []
+    all_listings_data = []
+    
+    # Create tasks for each page
+    for page_num in page_numbers:
+        page_url = f"https://maltaproperty.com/for-sale/page/{page_num}/"
+        task = scrape_single_page(context, page_url, page_num)
+        tasks.append(task)
+    
+    # Execute all pages in parallel
+    page_results = await asyncio.gather(*tasks)
+    
+    # Combine results from all pages
+    for result in page_results:
+        if result:
+            all_listings_data.extend(result)
+    
+    return all_listings_data
+
+
+async def scrape_single_page(context, page_url, page_num):
+    """
+    Scrape a single page by URL
+    
+    Args:
+        context: Browser context
+        page_url: Full URL of the page to scrape
+        page_num: Page number for logging
+        
+    Returns:
+        List of property data from the page
+    """
+    try:
+        logger.info(f"Scraping page {page_num}: {page_url}")
+        
+        # Create new page
+        page = await context.new_page()
+        
+        try:
+            await page.goto(page_url, timeout=60000)
+            await page.wait_for_load_state('domcontentloaded')
+            await page.wait_for_timeout(2000)
+            
+            # Scrape listings on this page
+            listings_data = await scrape_listing_details(page, context)
+            logger.info(f"Page {page_num} scraped: {len(listings_data)} listings")
+            
+            return listings_data
+            
+        finally:
+            await page.close()
+            
+    except Exception as e:
+        logger.error(f"Error scraping page {page_num}: {e}")
+        return []
+
+
+async def get_total_pages(page):
+    """
+    Get the total number of pages available
+    
+    Args:
+        page: The main page to check pagination
+        
+    Returns:
+        int: Total number of pages
+    """
+    try:
+        # Look for pagination links to find the highest page number
+        pagination_links = page.locator('ul.pagination a.page-link')
+        link_count = await pagination_links.count()
+        
+        max_page = 1
+        for i in range(link_count):
+            link = pagination_links.nth(i)
+            href = await link.get_attribute('href')
+            if href and '/page/' in href:
+                # Extract page number from URL like "/for-sale/page/226/"
+                page_match = re.search(r'/page/(\d+)/', href)
+                if page_match:
+                    page_num = int(page_match.group(1))
+                    max_page = max(max_page, page_num)
+        
+        logger.info(f"Total pages found: {max_page}")
+        return max_page
+        
+    except Exception as e:
+        logger.warning(f"Could not determine total pages: {e}")
+        return 1
+
+
 async def scrape_maltaproperty():
     """
-    Scrape Malta Property website
+    Scrape Malta Property website with parallel pagination (3 pages at a time)
     """
     # Clear existing data files at the start of the run
     clear_data_files()
@@ -376,7 +514,7 @@ async def scrape_maltaproperty():
         page = await context.new_page()
         
         try:
-            # Open the URL
+            # Open the URL to get total pages
             logger.info(f"Opening {MALTA_PROPERTY_URL}")
             await page.goto(MALTA_PROPERTY_URL, timeout=60000)
             await page.wait_for_load_state('domcontentloaded')
@@ -384,58 +522,36 @@ async def scrape_maltaproperty():
             
             logger.info("Page loaded successfully")
             
-            # Scrape with pagination
-            page_number = 1
-            while True:
-                logger.info(f"Scraping page {page_number}")
+            # Get total number of pages
+            total_pages = await get_total_pages(page)
+            
+            # Process pages in batches of 3
+            current_page = 1
+            while current_page <= total_pages:
+                # Determine which pages to scrape in this batch
+                page_batch = []
+                for i in range(3):
+                    if current_page + i <= total_pages:
+                        page_batch.append(current_page + i)
                 
-                # Scrape listing details on current page
-                listings_data = await scrape_listing_details(page, context)
+                logger.info(f"Processing pages: {page_batch}")
+                
+                # Scrape 3 pages simultaneously
+                batch_listings = await scrape_three_pages(context, page_batch)
                 
                 # Save data
-                if listings_data:
-                    save_to_csv(listings_data, 'maltaproperty_listings.csv')
-                    save_to_json(listings_data, 'maltaproperty_listings.json')
+                if batch_listings:
+                    save_to_csv(batch_listings, 'maltaproperty_listings.csv')
+                    save_to_json(batch_listings, 'maltaproperty_listings.json')
+                    logger.info(f"Saved {len(batch_listings)} listings from pages {page_batch}")
                 
-                # Check for pagination
-                pagination_ul = page.locator('ul.pagination.justify-content-center')
-                if await pagination_ul.count() > 0:
-                    pagination_lis = pagination_ul.locator('li')
-                    li_count = await pagination_lis.count()
-                    
-                    # Click the third li onwards (skip first 2 which are typically prev/current)
-                    found_next = False
-                    if li_count > 2:  # Ensure we have at least 3 li elements
-                        for li_idx in range(2, li_count):  # Start from 3rd li (index 2)
-                            li_element = pagination_lis.nth(li_idx)
-                            
-                            # Check if this li contains a clickable link
-                            link = li_element.locator('a')
-                            if await link.count() > 0:
-                                # Check if it's not disabled
-                                li_class = await li_element.get_attribute('class')
-                                if not li_class or 'disabled' not in li_class:
-                                    logger.info(f"Clicking pagination li {li_idx + 1}")
-                                    await link.click()
-                                    await page.wait_for_load_state('domcontentloaded')
-                                    await page.wait_for_timeout(2000)
-                                    page_number += 1
-                                    found_next = True
-                                    break
-                    
-                    if not found_next:
-                        logger.info("No more pages found")
-                        break
-                else:
-                    logger.info("No pagination found")
-                    break
+                current_page += 3
                 
-                # Safety limit for testing
-                if page_number >= 3:  # Limit to 3 pages for testing
-                    logger.info("Reached page limit for testing")
-                    break
+                # Small delay between batches
+                if current_page <= total_pages:
+                    await asyncio.sleep(2)
             
-            logger.info(f"Scraping completed! Processed {page_number} pages")
+            logger.info(f"Scraping completed! Processed {total_pages} pages")
             
         except Exception as e:
             logger.error(f"Error during scraping: {e}", exc_info=True)
@@ -445,51 +561,73 @@ async def scrape_maltaproperty():
             await browser.close()
 
 
-async def weekly_status_check(listing_url: str) -> int:
+async def weekly_status_check(listing_urls) -> dict:
     """
-    Check if a single listing URL is still active by verifying title exists
+    Check if listing URLs are still active by verifying title exists
+    Supports both single URL (str) and multiple URLs (list) for batch processing
+    Uses shared browser context for efficiency
     
     Args:
-        listing_url: URL of the listing to check
+        listing_urls: Single URL string or list of URLs to check
         
     Returns:
-        int: HTTP status code (200 if active, 404 if inactive)
+        dict: Mapping of {url: status_code} where status_code is 200 if active, 404 if inactive
     """
+    # Normalize input to list
+    if isinstance(listing_urls, str):
+        listing_urls = [listing_urls]
+    
+    results = {}
+    
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False)  # Use headless for status checks
-        context = await browser.new_context()
-        page = await context.new_page()
+        browser = await p.chromium.launch(headless=True)
         
-        try:
-            # Navigate to the listing URL
-            await page.goto(listing_url, timeout=30000)
-            await page.wait_for_load_state('domcontentloaded')
-            await page.wait_for_timeout(1000)  # Short wait
+        async def check_single_url(url: str) -> tuple:
+            """Check a single URL and return (url, status_code)"""
+            context = await browser.new_context()
+            page = await context.new_page()
             
-            # Check if title exists
-            title_h1 = page.locator('div.page-title-wrap div.page-title h1')
-            title_count = await title_h1.count()
-            
-            if title_count > 0:
-                # Title exists, listing is active
-                title_text = await title_h1.inner_text()
-                if title_text and title_text.strip():
-                    return 200
-                else:
-                    # Title element exists but is empty
-                    return 404
-            else:
-                # Title element doesn't exist, listing is inactive
-                return 404
+            try:
+                # Navigate to the listing URL
+                await page.goto(url, timeout=30000)
+                await page.wait_for_load_state('domcontentloaded')
+                await page.wait_for_timeout(1000)  # Short wait
                 
-        except Exception as e:
-            # Any error means we can't verify the listing is active
-            logger.warning(f"Error checking listing {listing_url}: {e}")
-            return 404
-            
-        finally:
-            await context.close()
-            await browser.close()
+                # Check if title exists
+                title_h1 = page.locator('div.page-title-wrap div.page-title h1')
+                title_count = await title_h1.count()
+                
+                if title_count > 0:
+                    # Title exists, listing is active
+                    title_text = await title_h1.inner_text()
+                    if title_text and title_text.strip():
+                        return (url, 200)
+                    else:
+                        # Title element exists but is empty
+                        return (url, 404)
+                else:
+                    # Title element doesn't exist, listing is inactive
+                    return (url, 404)
+                    
+            except Exception as e:
+                # Any error means we can't verify the listing is active
+                logger.warning(f"Error checking listing {url}: {e}")
+                return (url, 404)
+                
+            finally:
+                await context.close()
+        
+        # Check all URLs in parallel
+        tasks = [check_single_url(url) for url in listing_urls]
+        check_results = await asyncio.gather(*tasks)
+        
+        # Convert list of tuples to dictionary
+        for url, status_code in check_results:
+            results[url] = status_code
+        
+        await browser.close()
+    
+    return results
 
 async def monthly_detail_refresh(listing_url: str) -> dict:
     """
@@ -572,10 +710,15 @@ async def monthly_detail_refresh(listing_url: str) -> dict:
                     if await ref_span.count() > 0:
                         property_data['ref'] = (await ref_span.inner_text()).strip()
                     
-                    # Price (span.price but not d-block large_price)
-                    price_span = price_wrap.locator('span.price:not(.d-block.large_price)')
-                    if await price_span.count() > 0:
-                        price_text = (await price_span.inner_text()).strip()
+                    # Price (first span.price but not d-block large_price)
+                    price_spans = price_wrap.locator('span.price:not(.d-block.large_price)')
+                    if await price_spans.count() > 0:
+                        price_text = (await price_spans.first.inner_text()).strip()
+                        
+                        # Handle price ranges like "€255,000 - €280,000" by taking the first price
+                        if ' - ' in price_text:
+                            price_text = price_text.split(' - ')[0].strip()
+                        
                         # Extract currency and price (e.g., "€1,900,000")
                         match = re.match(r'([€$£])([\d,]+)', price_text)
                         if match:
@@ -607,13 +750,23 @@ async def monthly_detail_refresh(listing_url: str) -> dict:
                 logger.warning(f"Could not extract property type: {e}")
                 property_data['property_type'] = None
             
-            # Extract property description (p inside third div.block-content-wrap)
+            # Extract property description (all p tags inside third div.block-content-wrap)
             try:
                 block_wraps = page.locator('div.block-content-wrap')
                 if await block_wraps.count() >= 3:
-                    desc_p = block_wraps.nth(2).locator('p')
-                    if await desc_p.count() > 0:
-                        property_data['property_description'] = (await desc_p.inner_text()).strip()
+                    desc_p_elements = block_wraps.nth(2).locator('p')
+                    p_count = await desc_p_elements.count()
+                    if p_count > 0:
+                        descriptions = []
+                        for i in range(p_count):
+                            p_text = await desc_p_elements.nth(i).inner_text()
+                            if p_text and p_text.strip():
+                                descriptions.append(p_text.strip())
+                        property_data['property_description'] = '\n'.join(descriptions) if descriptions else None
+                    else:
+                        property_data['property_description'] = None
+                else:
+                    property_data['property_description'] = None
             except Exception as e:
                 logger.warning(f"Could not extract description: {e}")
                 property_data['property_description'] = None
